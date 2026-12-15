@@ -82,16 +82,7 @@
       </button>`;
     }).join('');
 
-    const header = `
-      <div class="date-nav">
-        <button class="icon-btn" data-action="shift-day" data-dir="-1" aria-label="Previous day">‹</button>
-        <button class="date-label" data-action="pick-date" title="Pick a date">
-          <b>${dayLabel(date)}</b><span>${AP.fmtDate(date, { weekday: date === today || Math.abs(AP.parseISO(date) - AP.parseISO(today)) <= 864e5 ? 'long' : undefined, day: 'numeric', month: 'long', year: AP.parseISO(date).getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined })}</span>
-        </button>
-        <button class="icon-btn" data-action="shift-day" data-dir="1" aria-label="Next day">›</button>
-        ${date !== today ? '<button class="btn btn--ghost btn--sm today-btn" data-action="shift-day" data-dir="0">Today</button>' : ''}
-      </div>
-      <nav class="dstrip" aria-label="Days this week">${strip}</nav>`;
+    const header = `<nav class="dstrip" aria-label="Days this week">${strip}</nav>`;
 
     return `
       ${header}
@@ -99,6 +90,7 @@
         <div class="diary-side">
           ${summaryCard(t, targets, future)}
           ${warns.map((w) => `<div class="notice notice--warn small">⚠️ ${esc(AP.NUT_BY_KEY[w.key].label)} is ${fmtNum(w.value)} ${AP.NUT_BY_KEY[w.key].unit} — above your ${fmtNum(w.limit)} ${AP.NUT_BY_KEY[w.key].unit} upper limit${w.source ? ` (mostly from ${esc(w.source)})` : ''}.</div>`).join('')}
+          ${weightCard(date, t)}
           ${quickAdd(date)}
         </div>
         <div class="diary-main">
@@ -112,6 +104,26 @@
         </div>
       </div>`;
   }
+
+  /** Date switcher shown in the top bar. */
+  function topbar() {
+    const date = AP.ui.day;
+    const today = AP.todayISO();
+    const near = Math.abs(AP.parseISO(date) - AP.parseISO(today)) <= 864e5;
+    const sub = AP.fmtDate(date, {
+      weekday: near ? 'long' : undefined, day: 'numeric', month: 'long',
+      year: AP.parseISO(date).getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined,
+    });
+    return `<div class="date-nav">
+      <button class="icon-btn icon-btn--sm" data-action="shift-day" data-dir="-1" aria-label="Previous day">‹</button>
+      <button class="date-label" data-action="pick-date" aria-label="Pick a date"><b>${dayLabel(date)}</b><span>${sub}</span></button>
+      <button class="icon-btn icon-btn--sm" data-action="shift-day" data-dir="1" aria-label="Next day">›</button>
+      ${date !== today ? '<button class="today-btn" data-action="shift-day" data-dir="0">Today</button>' : ''}
+    </div>`;
+  }
+
+  /** 85% · 240% · 16× — big multiples read better than four-digit percentages. */
+  const fmtPct = (p) => (p >= 1000 ? `${fmtNum(p / 100, 0)}×` : `${fmtNum(p, 0)}%`);
 
   function summaryCard(t, targets, future) {
     const n = t.nut;
@@ -130,7 +142,7 @@
       const lim = AP.state.settings.limits[x.key];
       const cls = lim > 0 && n[x.key] > lim ? 'is-bad' : p >= 100 ? 'is-good' : p >= 50 ? 'is-mid' : '';
       return `<span class="mchip ${cls}" title="${esc(x.label)}: ${fmtNum(n[x.key])} of ${fmtNum(targets[x.key])} ${x.unit}">
-        <span class="mchip-fill" style="right:${100 - Math.min(100, p)}%"></span><span class="mchip-text"><span>${esc(shortLabel(x.key))}</span><b>${fmtNum(p, 0)}%</b></span></span>`;
+        <span class="mchip-fill" style="right:${100 - Math.min(100, p)}%"></span><span class="mchip-text"><span>${esc(shortLabel(x.key))}</span><b>${fmtPct(p)}</b></span></span>`;
     }).join('');
     const low = t.count ? AP.lowNutrients(AP.state, n) : [];
     return `
@@ -149,6 +161,67 @@
         <div class="mchips">${micro}</div>
         <div class="sum-foot"><span>${t.count ? (low.length ? `Below target: ${low.map((k) => esc(shortLabel(k))).join(', ')}` : '✓ Every vitamin & mineral target met') : 'Targets can be changed in Settings'}</span><span class="sum-more">All nutrients ›</span></div>
       </section>`;
+  }
+
+  /** Body weight for the day, change since the last weigh-in and protein per kg. */
+  function weightCard(date, t) {
+    const { state } = AP;
+    const w = state.body[date];
+    const prev = AP.weightOn(state, AP.addDays(date, -1));
+    const known = w ?? (prev && prev.kg);
+    let line;
+    if (w) {
+      const d = prev ? w - prev.kg : 0;
+      line = `<b class="w-val">${fmtNum(w, 1)} kg</b>${prev ? `<span class="delta ${d < -0.05 ? 'is-down-good' : d > 0.05 ? 'is-up-neutral' : ''}">${d > 0.05 ? '▲' : d < -0.05 ? '▼' : '='} ${fmtNum(Math.abs(d), 1)} kg since ${AP.fmtDate(prev.date, { day: 'numeric', month: 'short' })}</span>` : ''}`;
+    } else {
+      line = prev ? `<span class="muted">Last: <b>${fmtNum(prev.kg, 1)} kg</b> on ${AP.fmtDate(prev.date, { day: 'numeric', month: 'short' })}</span>` : '<span class="muted">Track your weight to see trends in Stats</span>';
+    }
+    const perKg = known && t.count ? t.nut.protein / known : null;
+    return `<section class="card weight-card">
+      <span class="w-icon" aria-hidden="true">⚖️</span>
+      <div class="item-main"><span class="item-sub">Body weight${perKg ? ` · ${fmtNum(perKg, 1)} g protein per kg` : ''}</span><span class="w-line">${line}</span></div>
+      <button class="btn btn--ghost btn--sm" data-action="log-weight" data-date="${date}">${w ? 'Edit' : '＋ Log'}</button>
+    </section>`;
+  }
+
+  function openWeight(date) {
+    const { state } = AP;
+    const cur = state.body[date];
+    const last = AP.weightOn(state, date);
+    AP.openSheet({
+      title: `Body weight · ${dayLabel(date)}`,
+      body: `
+        <div class="stepper weight-stepper">
+          <button type="button" class="step-btn" data-w="-0.1" aria-label="Less">−</button>
+          <label class="stepper-field"><input type="number" inputmode="decimal" step="0.1" min="20" max="400" name="kg" value="${cur ?? (last ? last.kg : '')}" placeholder="e.g. 80" aria-label="Weight in kg"><span>kg</span></label>
+          <button type="button" class="step-btn" data-w="0.1" aria-label="More">+</button>
+        </div>
+        <p class="muted small">Weigh yourself at the same time of day (e.g. first thing in the morning) for the clearest trend.</p>
+        <div class="btn-row btn-row--sticky">
+          ${cur ? '<button class="btn btn--danger-ghost" data-del>Remove</button>' : ''}
+          <button class="btn btn--primary btn--grow" data-save>Save</button>
+        </div>`,
+      onMount(el) {
+        const input = el.querySelector('input[name=kg]');
+        el.querySelectorAll('[data-w]').forEach((b) => b.addEventListener('click', () => {
+          input.value = (Math.max(0, AP.num(input.value) + Number(b.dataset.w))).toFixed(1);
+        }));
+        el.querySelector('[data-save]').addEventListener('click', () => {
+          const kg = Math.round(AP.num(input.value) * 10) / 10;
+          if (!(kg >= 20 && kg <= 400)) return AP.toast('Enter your weight in kg.');
+          state.body[date] = kg;
+          AP.closeSheet();
+          AP.commit();
+          AP.toast(`Saved ${fmtNum(kg, 1)} kg`);
+        });
+        const del = el.querySelector('[data-del]');
+        del && del.addEventListener('click', () => {
+          AP.closeSheet();
+          AP.withUndo('Weight removed', () => { delete state.body[date]; });
+        });
+        if (!matchMedia('(pointer: coarse)').matches) input.select();
+      },
+    });
   }
 
   function quickAdd(date) {
@@ -241,17 +314,14 @@
     const used = AP.usage(AP.state);
     const stock = pantryFor(spec.name, date, spec.base, used);
     AP.openSheet({
-      title: `Log ${spec.name}`,
+      title: `Add food · ${dayLabel(date)}`,
       body: `
         <div class="log-hero">${AP.iconTile(spec, 'lg')}
           <div><div class="item-name">${esc(spec.name)}</div>
-            <div class="muted small">${esc(spec.cat)} · ${fmtNum(spec.n.protein, 1)} g protein ${AP.basisLabel(spec.base)}</div></div></div>
-        <h3 class="field-label">Meal</h3>
+            <div class="muted small">${fmtNum(spec.n.protein, 1)} g protein ${AP.basisLabel(spec.base)} · ${AP.fmtDate(date, { weekday: 'short', day: 'numeric', month: 'short' })}</div></div></div>
         ${mealSegs(meal)}
-        <h3 class="field-label">How much?</h3>
         ${AP.amountPicker(spec, amt0)}
-        <p class="muted small log-date">📅 ${dayLabel(date)}, ${AP.fmtDate(date, { day: 'numeric', month: 'short' })}</p>
-        <div class="btn-row">
+        <div class="btn-row btn-row--sticky">
           ${opts.back ? '<button class="btn btn--ghost" data-back>Back</button>' : ''}
           <button class="btn btn--primary btn--grow" data-add>Add</button>
         </div>`,
@@ -299,7 +369,7 @@
       top,
       customText: 'Something not in the list — any name you like',
       onPick: (food) => openLogFood(food, { date, meal, back: reopen }),
-      onCustom: () => AP.foodLib.openFoodEditor(null, (food) => openLogFood(food, { date, meal })),
+      onCustom: (q) => AP.foodLib.openFoodEditor(null, (food) => openLogFood(food, { date, meal }), q),
       onMount(el) {
         el.querySelectorAll('[data-saved]').forEach((b) => b.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -333,13 +403,12 @@
         <div class="log-hero">${AP.iconTile(entry, 'lg')}
           <div><div class="item-name">${esc(entry.name)}</div>
             <div class="muted small">${dayLabel(date)}, ${AP.fmtDate(date, { day: 'numeric', month: 'short' })}${entry.pid ? ' · 🧺 from your pantry' : ''}</div></div></div>
-        <h3 class="field-label">Meal</h3>
         ${mealSegs(meal)}
-        <h3 class="field-label">How much?</h3>
         ${AP.amountPicker(entry, entry.amt)}
-        <div class="btn-row btn-row--wrap">
+        <button class="link-btn" data-copy>↻ Also add this to ${dayLabel(next) === 'Tomorrow' ? 'tomorrow' : AP.weekdayLong(next)}</button>
+        <div class="btn-row btn-row--sticky">
           <button class="btn btn--danger-ghost" data-remove>Remove</button>
-          <button class="btn btn--ghost" data-copy>Copy to ${dayLabel(next) === 'Tomorrow' ? 'tomorrow' : AP.weekdayShort(next)}</button>
+          
           <button class="btn btn--primary btn--grow" data-save>Save</button>
         </div>`,
       onMount(el) {
@@ -516,6 +585,7 @@
     'edit-entry': (el) => openEditEntry(el.dataset.date, el.dataset.meal, el.dataset.id),
     'meal-menu': (el) => openMealMenu(el.dataset.date, el.dataset.meal),
     'quick-log': (el) => quickLog(el.dataset.date, el.dataset.name),
+    'log-weight': (el) => openWeight(el.dataset.date),
     'copy-day': (el) => openCopyDay(el.dataset.date),
     'repeat-day': (el) => AP.withUndo((n) => `Added ${n} item${n === 1 ? '' : 's'} from ${dayLabel(el.dataset.from).toLowerCase()}`, () => copyEntries(el.dataset.from, el.dataset.date)),
     'clear-day': (el) => AP.withUndo(`Cleared ${dayLabel(el.dataset.date).toLowerCase()}`, () => { delete AP.state.plan[el.dataset.date]; }),
@@ -527,5 +597,5 @@
 
   AP.openLogFood = (food, opts = {}) => openLogFood(food, { goDiary: true, ...opts });
   AP.mealNow = mealNow;
-  (AP.views = AP.views || {}).diary = { title: 'Diary', render };
+  (AP.views = AP.views || {}).diary = { title: 'Diary', render, topbar };
 })();

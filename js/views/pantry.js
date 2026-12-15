@@ -68,7 +68,7 @@
       title: 'What did you buy?',
       customText: 'Something not in the list — any name you like',
       onPick: (food) => openPurchaseForm({ food, date: opts.date }),
-      onCustom: () => openPurchaseForm({ custom: true, date: opts.date }),
+      onCustom: (q) => openPurchaseForm({ custom: true, date: opts.date, name: q }),
     });
   }
 
@@ -90,7 +90,7 @@
         qty: last ? last.qty : f.pack || '', price: '', date: opts.date || AP.todayISO(), nutrition: { ...f.nutrition },
       };
     } else {
-      src = { name: '', category: 'Beef', icon: '', price: '', qty: '', unit: 'g', date: opts.date || AP.todayISO(), nutrition: AP.emptyNut() };
+      src = { name: opts.name || '', category: 'Beef', icon: '', price: '', qty: '', unit: 'g', date: opts.date || AP.todayISO(), nutrition: AP.emptyNut() };
     }
     const isCustom = Boolean(opts.custom);
     const usedAmt = editing ? AP.usage(AP.state).get(editing.id) || 0 : 0;
@@ -140,7 +140,7 @@
             <p class="muted small">${isCustom ? 'Enter values from the label if you have them — or leave at 0.' : 'Pre-filled estimates — correct them from the label if you like. Your changes are remembered for next time.'}</p>
             <div class="nut-grid">${nutFields}</div>
           </details>
-          <div class="btn-row">
+          <div class="btn-row btn-row--sticky">
             ${editing ? `<button type="button" class="btn btn--danger-ghost" data-delete>Delete</button>
               <button type="button" class="btn btn--ghost" data-again>Buy again</button>` : ''}
             <button type="submit" class="btn btn--primary">${editing ? 'Save' : 'Add to pantry'}</button>

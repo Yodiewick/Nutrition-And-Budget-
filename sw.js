@@ -1,5 +1,5 @@
 /* Offline support: fresh files when online (so updates arrive straight away), cached copy when offline. */
-const CACHE = 'meal-planner-v4';
+const CACHE = 'meal-planner-v5';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/styles.css',
   'js/util.js', 'js/data.js', 'js/library.js', 'js/store.js', 'js/calc.js', 'js/ui.js',

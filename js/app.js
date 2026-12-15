@@ -11,6 +11,10 @@
     if (!ORDER.includes(ui.view)) ui.view = 'diary';
     const view = AP.views[ui.view];
     titleEl.textContent = view.title;
+    // a view can put its own controls (e.g. the Diary's date) in the top bar instead of the title
+    const slot = document.getElementById('topbar-slot');
+    slot.innerHTML = view.topbar ? view.topbar() : '';
+    titleEl.classList.toggle('sr-only', Boolean(view.topbar));
     document.title = `${view.title} · Nutrition`;
 
     const scroll = window.scrollY;

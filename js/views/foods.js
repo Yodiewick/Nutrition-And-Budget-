@@ -58,14 +58,14 @@
       <div class="browser" data-browser>
         <input class="search" type="search" placeholder="Search ${foods.length} foods" aria-label="Search foods" data-browser-search>
         <div class="chips chips--scroll" role="group" aria-label="Category">${chips}</div>
-        ${withCustom ? `<button type="button" class="custom-btn" data-action="custom-food">
-          <span class="ftile-pic" style="--tint:#ffb14e">＋</span>
-          <span><b>Custom food</b><span class="muted small">${customText}</span></span></button>` : ''}
         ${top}
         ${recent.length ? `<section class="fsection" data-section="Recent"><h3 class="fsection-title">🕘 Recent</h3>
           <div class="fgrid">${recent.map((f) => foodTile(f, action)).join('')}</div></section>` : ''}
         ${sections}
-        <p class="empty-search muted" hidden>No match. ${withCustom ? 'Add it as a custom item.' : ''}</p>
+        <div class="empty-search" hidden><p class="muted">No food called “<b data-q></b>” yet.</p></div>
+        ${withCustom ? `<button type="button" class="custom-btn" data-action="custom-food">
+          <span class="ftile-pic" style="--tint:#ffb14e">＋</span>
+          <span><b data-custom-title>Custom food</b><span class="muted small">${customText}</span></span></button>` : ''}
       </div>`;
   }
 
@@ -91,6 +91,13 @@
         any = any || shown > 0;
       });
       box.querySelector('.empty-search').hidden = any;
+      box.querySelector('[data-q]').textContent = search.value.trim();
+      // the custom button follows the search: "Add “Wagyu brisket”"
+      const ct = box.querySelector('[data-custom-title]');
+      if (ct) ct.textContent = search.value.trim() ? `Add “${search.value.trim()}” as a custom food` : 'Custom food';
+      // with no matches, lift the custom button to the top
+      const cb = box.querySelector('.custom-btn');
+      if (cb) cb.classList.toggle('is-first', !any);
     };
     search.addEventListener('input', apply);
     box.querySelectorAll('[data-cat-filter]').forEach((b) => b.addEventListener('click', () => {
@@ -102,8 +109,7 @@
 
   /* ================= Library screen ================= */
   function render() {
-    return `<p class="muted lib-intro">Every food you can log, with nutrition per 100 g (or per piece). Tap one for details. ★ marks your own foods and corrections.</p>
-      ${foodBrowser('open-food', { withCustom: true, customText: 'Add a food that isn’t in the list — any name you like' })}`;
+    return `${foodBrowser('open-food', { withCustom: true, customText: 'Add a food that isn’t in the list — any name you like' })}`;
   }
 
   /* ================= Picker sheet (used by Diary and Pantry) ================= */
@@ -117,7 +123,11 @@
         el.addEventListener('click', (e) => {
           const t = e.target.closest('[data-action=pick-food]');
           if (t) { e.stopPropagation(); opts.onPick(findAny(t.dataset.food)); return; }
-          if (e.target.closest('[data-action=custom-food]')) { e.stopPropagation(); opts.onCustom ? opts.onCustom() : openFoodEditor(null, opts.onPick); }
+          if (e.target.closest('[data-action=custom-food]')) {
+            e.stopPropagation();
+            const q = el.querySelector('[data-browser-search]').value.trim();
+            opts.onCustom ? opts.onCustom(q) : openFoodEditor(null, opts.onPick, q);
+          }
         });
         opts.onMount && opts.onMount(el);
       },
@@ -157,7 +167,7 @@
             <span class="item-main"><span class="item-name">${fmtMoney(p.price)} for ${AP.fmtPurchaseQty(p)}</span>
             <span class="item-sub">${AP.fmtDate(p.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span></span>
             <span class="item-cost">${AP.unitPriceLabel(p)}</span></li>`).join('')}</ul>` : ''}
-        <div class="btn-row btn-row--wrap">
+        <div class="btn-row btn-row--wrap btn-row--sticky">
           <button class="btn btn--ghost" data-edit-food>Edit</button>
           ${f.mine ? `<button class="btn btn--danger-ghost" data-forget>${f.custom ? 'Remove' : 'Reset'}</button>` : ''}
           <button class="btn btn--ghost" data-buy>Add to pantry</button>
@@ -178,8 +188,8 @@
 
   /** Edit a food's picture, category, unit and nutrition (saved to My foods). */
   /** onSaved(food): called after saving a new food (e.g. to log it straight away). */
-  function openFoodEditor(food, onSaved) {
-    const f0 = food || { name: '', category: 'Beef', unit: 'g', icon: '', pack: 0, nutrition: AP.emptyNut(), custom: true };
+  function openFoodEditor(food, onSaved, name = '') {
+    const f0 = food || { name, category: 'Beef', unit: 'g', icon: '', pack: 0, nutrition: AP.emptyNut(), custom: true };
     const isNew = !food;
     const catOpts = AP.CATEGORIES.map((c) => `<option value="${esc(c.key)}" ${c.key === f0.category ? 'selected' : ''}>${c.icon} ${esc(c.key)}</option>`).join('');
     const unitOpts = AP.UNITS.map((u) => `<label class="seg"><input type="radio" name="unit" value="${u.key}" ${u.key === f0.unit ? 'checked' : ''}><span>${u.label}</span></label>`).join('');
@@ -202,7 +212,7 @@
           <h3 class="field-label">Nutrition <span class="basis muted"></span></h3>
           <div class="nut-grid">${nutFields}</div>
           ${nBought ? `<label class="check"><input type="checkbox" name="applyAll" checked> Also update my ${nBought} pantry item${nBought === 1 ? '' : 's'} of this food</label>` : ''}
-          <div class="btn-row"><button type="submit" class="btn btn--primary">${onSaved ? 'Save & continue' : 'Save food'}</button></div>
+          <div class="btn-row btn-row--sticky"><button type="submit" class="btn btn--primary">${onSaved ? 'Save & continue' : 'Save food'}</button></div>
         </form>`,
       onMount(el) {
         const form = el.querySelector('form');
@@ -243,9 +253,14 @@
 
   Object.assign((AP.actions = AP.actions || {}), {
     'open-food': (el) => openFoodDetails(el.dataset.food),
-    'custom-food': () => openFoodEditor(null),
+    'custom-food': (el) => {
+      const s = el.closest('[data-browser]')?.querySelector('[data-browser-search]');
+      openFoodEditor(null, null, s ? s.value.trim() : '');
+    },
   });
 
   AP.foodLib = { allFoods, findAny, purchasesOf, lastPurchase, openFoodPicker, openFoodEditor, bindBrowser };
-  (AP.views = AP.views || {}).foods = { title: 'Foods', render, mount: bindBrowser };
+  const topbar = () => `<span class="slot-title" aria-hidden="true">Foods</span>
+    <button class="btn btn--ghost btn--sm slot-btn" data-action="custom-food">＋ New food</button>`;
+  (AP.views = AP.views || {}).foods = { title: 'Foods', render, mount: bindBrowser, topbar };
 })();

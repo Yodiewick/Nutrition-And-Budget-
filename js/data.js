@@ -112,6 +112,8 @@
       purchases,
       plan,
       foods: {},
+      // example weigh-ins every few days, drifting slowly down
+      body: Object.fromEntries([24, 21, 17, 14, 10, 7, 3, 0].map((d, i) => [addDays(today, -d), Math.round((84.6 - i * 0.35 + (i % 2) * 0.2) * 10) / 10])),
       meals: [
         { id: uid(), name: 'Eggs & milk', items: [{ name: 'Eggs', amt: 3 }, { name: 'Full-fat milk', amt: 250 }] },
         { id: uid(), name: 'Steak & butter', items: [{ name: 'Rump steak', amt: 300 }, { name: 'Butter', amt: 15 }] },

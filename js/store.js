@@ -50,6 +50,7 @@
       purchases,
       plan,
       foods: normalizeFoods(d.foods),
+      body: normalizeBody(d.body),
       meals: (Array.isArray(d.meals) ? d.meals : [])
         .filter((m) => m && Array.isArray(m.items) && m.items.length)
         .map((m) => ({
@@ -88,6 +89,16 @@
       n,
       ...(p && baseOfUnit(p.unit) === base ? { pid: p.id } : {}),
     };
+  }
+
+  /** Body weight log: {date: kg}. */
+  function normalizeBody(body) {
+    const out = {};
+    for (const [date, kg] of Object.entries(body || {})) {
+      const v = AP.num(kg);
+      if (AP.isValidISO(date) && v > 0 && v < 500) out[date] = Math.round(v * 10) / 10;
+    }
+    return out;
   }
 
   /** "My foods": custom foods and your own corrections, keyed by lower-case name. */

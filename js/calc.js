@@ -257,6 +257,20 @@
     return out;
   }
 
+  /* ---------- Body weight ---------- */
+  /** Weigh-ins between two dates, oldest first: [{date, kg}]. */
+  function weights(state, start = '0000-01-01', end = '9999-12-31') {
+    return Object.entries(state.body || {})
+      .filter(([d]) => d >= start && d <= end)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, kg]) => ({ date, kg }));
+  }
+  /** Most recent weigh-in on or before a date. */
+  function weightOn(state, date) {
+    const list = weights(state, undefined, date);
+    return list.length ? list[list.length - 1] : null;
+  }
+
   /** Consecutive logged days ending today (or yesterday if today isn't logged yet). */
   function streak(state) {
     const has = (d) => state.plan[d] && AP.MEALS.some((m) => (state.plan[d][m.key] || []).length);
@@ -271,6 +285,6 @@
     unitInfo, baseOf, baseQty, costPerBase, unitPriceLabel, fmtAmount, fmtPurchaseQty,
     emptyNut, addNut, scaleNut, entryNut, foodSpec, makeEntry, allEntries, dayTotals, lowNutrients,
     topSource, limitWarnings, nutrientSources, purchaseMap, usage, resolveByName, shortfalls,
-    period, datesBetween, rangeStats, chartSeries, streak,
+    period, datesBetween, rangeStats, chartSeries, streak, weights, weightOn,
   });
 })();

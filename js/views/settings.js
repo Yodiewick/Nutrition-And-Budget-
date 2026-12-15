@@ -23,7 +23,7 @@
             <div class="nut-grid">${Object.keys(AP.DEFAULT_LIMITS).map((k) => numField('l_' + k, AP.NUT_BY_KEY[k].label, AP.NUT_BY_KEY[k].unit, settings.limits[k] || 0)).join('')}</div>
             <button type="button" class="btn btn--ghost btn--sm" data-defaults>Restore default targets &amp; limits</button>
           </section>
-          <div class="btn-row"><button type="submit" class="btn btn--primary">Save settings</button></div>
+          <div class="btn-row btn-row--sticky"><button type="submit" class="btn btn--primary">Save settings</button></div>
         </form>
         <section class="set-section">
           <h3>Saved meals</h3>
