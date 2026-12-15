@@ -10,6 +10,9 @@ No login, no server, no frameworks. Everything is saved on your device.
 - **Nutrition**: daily or whole-week bars for protein, fat, carbs (with sugar) and iron, zinc, copper, B12, vitamin A, choline, selenium and omega-3, each against a target you can edit. Gentle notices appear when zinc, vitamin A or copper go above a daily upper limit you can edit. Calories are shown only as a small number.
 - **Budget**: a weekly budget bar that turns orange near the limit and red when you go over. Also shows planned food cost, cost per 100 g of protein, and spending by category and by day.
 - **Shopping**: anything you've planned beyond what you've bought. Tap **Bought** to record the new purchase, and the extra planned items move onto it.
+- **Faster planning**: one-tap ＋ buttons with your usual amount, recently used foods first, saved meals (tap ••• on a meal), copy a meal, day or whole week, and swipe between days on your phone.
+- **Undo** instead of "are you sure?" pop-ups for removing, clearing, deleting and erasing.
+- **Insights**: tap a nutrient to see which foods it comes from, a "below target" line on each day, price history for each food, 8-week spending history and best protein for your money.
 - **Settings** (gear icon): budget, targets, limits, **export/import a backup file**, load examples, erase all.
 
 ## Running it

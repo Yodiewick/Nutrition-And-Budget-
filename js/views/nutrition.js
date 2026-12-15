@@ -32,7 +32,8 @@
     const bar = (key, extra = {}) => {
       const n = AP.NUT_BY_KEY[key];
       // weekly view compares the week's total with 7 × the daily target; upper limits are daily so are checked per day above
-      return AP.nutrientBar({ label: n.label, unit: n.unit, value: t[key], target: (targets[key] || 0) * mult, limit: isWeek ? 0 : limits[key], ...extra });
+      return `<button class="nbar-btn" data-action="nut-sources" data-key="${key}" aria-label="${esc(n.label)}: see which foods it comes from">${
+        AP.nutrientBar({ label: n.label, unit: n.unit, value: t[key], target: (targets[key] || 0) * mult, limit: isWeek ? 0 : limits[key], ...extra })}</button>`;
     };
     const avg = (key) => isWeek ? `Average ${fmtNum(t[key] / 7)} ${AP.NUT_BY_KEY[key].unit} a day` : '';
 
@@ -61,10 +62,33 @@
       <div class="toolbar">
         <button class="btn btn--ghost btn--grow" data-action="open-settings" data-section="targets">Edit targets &amp; limits</button>
       </div>
-      <p class="muted small disclaimer">${isWeek ? 'Week bars compare your total with 7 × the daily target. ' : ''}${DISCLAIMER}</p>`;
+      <p class="muted small disclaimer">Tap any nutrient to see which foods it comes from. ${isWeek ? 'Week bars compare your total with 7 × the daily target. ' : ''}${DISCLAIMER}</p>`;
+  }
+
+  function openSources(key) {
+    const { ui, state } = AP;
+    const n = AP.NUT_BY_KEY[key];
+    const dates = ui.nutDay === 'week' ? AP.weekDays(ui.week) : [ui.nutDay];
+    const list = AP.nutrientSources(state, dates, key);
+    const total = list.reduce((s, x) => s + x.value, 0);
+    const period = ui.nutDay === 'week' ? 'this week' : AP.weekdayLong(ui.nutDay);
+    AP.openSheet({
+      title: `${n.label} · ${period}`,
+      body: list.length ? `
+        <p class="muted">${fmtNum(total)} ${n.unit} planned${state.settings.targets[key] ? ` · daily target ${fmtNum(state.settings.targets[key])} ${n.unit}` : ''}</p>
+        <ul class="rows">${list.map((x) => `
+          <li class="source-row">
+            <span class="item-icon" aria-hidden="true">${AP.catIcon(x.category)}</span>
+            <span class="item-main"><span class="item-name">${esc(x.name)}</span>
+              <span class="item-sub">${AP.fmtAmount(x.amt, x.base)} planned</span>
+              <span class="bar bar--thin"><span style="width:${(x.value / list[0].value) * 100}%"></span></span></span>
+            <span class="source-val"><b>${fmtNum(x.value)} ${n.unit}</b><span class="muted small">${fmtNum((x.value / total) * 100, 0)}%</span></span>
+          </li>`).join('')}</ul>` : AP.emptyState('🔍', 'None planned', `No planned food gives ${esc(n.label.toLowerCase())} ${period}.`),
+    });
   }
 
   Object.assign((AP.actions = AP.actions || {}), {
+    'nut-sources': (el) => openSources(el.dataset.key),
     'nut-day': (el) => { AP.ui.nutDay = el.dataset.day; AP.commit(); },
   });
   (AP.views = AP.views || {}).nutrition = { title: 'Nutrition', weekNav: true, render };

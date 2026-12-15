@@ -31,8 +31,16 @@
           <div class="btn-row"><button type="submit" class="btn btn--primary">Save settings</button></div>
         </form>
         <section class="set-section">
+          <h3>Saved meals</h3>
+          ${AP.state.meals.length ? `<ul class="rows">${AP.state.meals.map((m) => `
+            <li class="saved-row"><span class="item-main"><span class="item-name">⭐ ${esc(m.name)}</span>
+              <span class="item-sub">${m.items.map((i) => esc(i.name)).join(', ')}</span></span>
+              <button class="btn btn--danger-ghost btn--sm" data-del-meal="${m.id}">Delete</button></li>`).join('')}</ul>`
+            : '<p class="muted small">None yet. In the Planner, tap ••• next to a meal to save it.</p>'}
+        </section>
+        <section class="set-section">
           <h3>Backup &amp; move between devices</h3>
-          <p class="muted small">Your data is saved only on this device. Export a backup file, then import it on your phone or PC to move everything across.</p>
+          <p class="muted small">Your data is saved only on this device — export a backup now and then. Export a backup file, then import it on your phone or PC to move everything across.</p>
           <div class="btn-row btn-row--wrap">
             <button class="btn btn--ghost" data-export>⬇︎ Export data</button>
             <label class="btn btn--ghost">⬆︎ Import data<input type="file" accept="application/json,.json" hidden data-import></label>
@@ -64,16 +72,19 @@
           for (const k of Object.keys(AP.DEFAULT_LIMITS)) f['l_' + k].value = AP.DEFAULT_LIMITS[k];
           AP.toast('Defaults filled in — tap Save to keep them');
         });
+        el.querySelectorAll('[data-del-meal]').forEach((b) => b.addEventListener('click', () => {
+          const m = AP.state.meals.find((x) => x.id === b.dataset.delMeal);
+          AP.closeSheet();
+          AP.withUndo(`Deleted “${m.name}”`, () => { AP.state.meals = AP.state.meals.filter((x) => x !== m); });
+        }));
         el.querySelector('[data-export]').addEventListener('click', exportData);
         el.querySelector('[data-import]').addEventListener('change', async (e) => {
           const file = e.target.files[0];
           if (!file) return;
           try {
             const text = await file.text();
-            if (!confirm('Replace everything on this device with the backup?')) return;
-            AP.importJSON(text);
             AP.closeSheet();
-            AP.toast('Backup imported');
+            AP.withUndo('Backup imported', () => AP.importJSON(text));
           } catch (err) {
             AP.toast(err.message && err.message.includes('backup') ? err.message : 'That file could not be read.');
           } finally {
@@ -81,16 +92,12 @@
           }
         });
         el.querySelector('[data-examples]').addEventListener('click', () => {
-          if (!confirm('Replace all your data with the example foods and plan?')) return;
-          AP.replaceState(AP.seedData(AP.mondayOf(AP.todayISO())));
           AP.closeSheet();
-          AP.toast('Examples loaded');
+          AP.withUndo('Examples loaded', () => AP.replaceState(AP.seedData(AP.mondayOf(AP.todayISO()))));
         });
         el.querySelector('[data-erase]').addEventListener('click', () => {
-          if (!confirm('Erase all purchases, plans and settings on this device? Export a backup first if you might want them.')) return;
-          AP.replaceState({ purchases: [], plan: {}, settings: {} });
           AP.closeSheet();
-          AP.toast('All data erased');
+          AP.withUndo('All data erased', () => AP.replaceState({ purchases: [], plan: {}, settings: {}, meals: [] }));
         });
       },
     });

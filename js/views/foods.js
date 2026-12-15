@@ -8,14 +8,20 @@
     const used = AP.usage(state);
     const weekEnd = AP.addDays(ui.week, 6);
     const cats = AP.CATEGORIES.filter((c) => state.purchases.some((p) => p.category === c.key)).map((c) => c.key);
-    const filters = ['All', 'This week', ...cats];
+    const filters = ['All', 'In stock', 'This week', ...cats];
     if (!filters.includes(ui.foodFilter)) ui.foodFilter = 'All';
 
     const list = state.purchases
-      .filter((p) => ui.foodFilter === 'All' || (ui.foodFilter === 'This week' ? p.date >= ui.week && p.date <= weekEnd : p.category === ui.foodFilter))
+      .filter((p) => {
+        const f = ui.foodFilter;
+        if (f === 'All') return true;
+        if (f === 'In stock') return AP.baseQty(p) - (used.get(p.id) || 0) > 1e-9;
+        if (f === 'This week') return p.date >= ui.week && p.date <= weekEnd;
+        return p.category === f;
+      })
       .sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name));
 
-    const chips = filters.map((f) => `<button class="chip ${f === ui.foodFilter ? 'is-active' : ''}" data-action="food-filter" data-filter="${esc(f)}" aria-pressed="${f === ui.foodFilter}">${f === 'All' || f === 'This week' ? '' : AP.catIcon(f) + ' '}${esc(f)}</button>`).join('');
+    const chips = filters.map((f) => `<button class="chip ${f === ui.foodFilter ? 'is-active' : ''}" data-action="food-filter" data-filter="${esc(f)}" aria-pressed="${f === ui.foodFilter}">${['All', 'In stock', 'This week'].includes(f) ? '' : AP.catIcon(f) + ' '}${esc(f)}</button>`).join('');
 
     const cards = list.map((p) => purchaseCard(p, used.get(p.id) || 0)).join('');
 
@@ -80,10 +86,16 @@
         <input type="number" inputmode="decimal" min="0" step="any" name="n_${n.key}" value="${+(+src.nutrition[n.key] || 0).toFixed(3)}"></label>`).join('');
 
     const title = editing ? 'Edit purchase' : opts.restockFrom ? 'Buy more' : 'Add purchase';
+    const picks = editing || opts.template ? [] : quickPicks();
+    const history = editing ? priceHistory(editing) : '';
     AP.openSheet({
       title,
       body: `
         <form class="form" novalidate>
+          ${picks.length ? `<div class="quick-picks">
+            <span class="field-label field-label--first">Quick add</span>
+            <div class="chips chips--scroll">${picks.map((x, i) => `<button type="button" class="chip" data-pick="${i}">${AP.catIcon(x.category)} ${esc(x.label)}</button>`).join('')}</div>
+          </div>` : ''}
           ${opts.restockFrom ? `<div class="notice">Planned items that go over your earlier purchase (from the date below onward) will move onto this one.</div>` : ''}
           <label class="field"><span>Item name</span>
             <input name="name" list="food-names" autocomplete="off" required value="${esc(src.name)}" placeholder="e.g. Scotch fillet">
@@ -99,7 +111,9 @@
           <fieldset class="field"><legend>Unit</legend><div class="segs">${unitOpts}</div></fieldset>
           <label class="field"><span>Day bought</span><input name="date" type="date" required value="${src.date}"></label>
           <div class="unit-price" aria-live="polite"></div>
+          <div class="notice notice--warn small" data-unit-warn hidden>Switching between pieces, weight and volume keeps planned amounts as plain numbers (6 pieces becomes 6 g). Check your planned items after saving.</div>
           ${editing && usedAmt ? `<p class="muted small">You've planned ${AP.fmtAmount(usedAmt, AP.baseOf(editing))} of this so far.</p>` : ''}
+          ${history}
           <details class="nut-details">
             <summary>Nutrition <span class="basis"></span></summary>
             <p class="muted small">Pre-filled estimates — correct them from the label if you like.</p>
@@ -121,6 +135,8 @@
         const refresh = () => {
           const p = { price: AP.num(f.price.value), qty: AP.num(f.qty.value), unit: currentUnit() };
           basis.textContent = `(${AP.basisLabel(AP.baseOf(p))})`;
+          const warn = el.querySelector('[data-unit-warn]');
+          warn.hidden = !(editing && usedAmt && AP.unitInfo(p.unit).base !== AP.baseOf(editing));
           unitPrice.innerHTML = p.qty > 0 && f.price.value !== ''
             ? `Cost per unit: <strong>${AP.unitPriceLabel(p)}</strong>` : 'Cost per unit appears once you enter price and quantity.';
         };
@@ -130,6 +146,21 @@
           for (const k of AP.NUT_KEYS) f['n_' + k].value = +(+food.nutrition[k] || 0).toFixed(3);
           refresh();
         };
+        el.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
+          const x = picks[Number(b.dataset.pick)];
+          f.name.value = x.food.name;
+          fillFrom(x.food);
+          if (x.fromPurchase) {
+            f.qty.value = +x.food.qty;
+            f.price.value = +(+x.food.price).toFixed(2);
+          } else {
+            f.qty.value = '';
+            f.price.value = '';
+          }
+          nutTouched = true;
+          refresh();
+          (x.fromPurchase ? f.price : f.qty).focus();
+        }));
         f.name.addEventListener('input', () => {
           if (editing || nutTouched) return;
           const n = f.name.value.trim().toLowerCase();
@@ -154,8 +185,6 @@
           if (!AP.isValidISO(data.date)) return AP.toast('Pick the day you bought it.');
 
           if (editing) {
-            if (usedAmt && AP.unitInfo(data.unit).base !== AP.baseOf(editing) &&
-                !confirm('Changing between pieces, weight and volume keeps planned amounts as plain numbers (e.g. 6 pieces becomes 6 g). Continue?')) return;
             Object.assign(editing, AP.normalizePurchase({ ...data, id: editing.id }));
             AP.closeSheet();
             AP.commit();
@@ -174,16 +203,52 @@
         const del = el.querySelector('[data-delete]');
         del && del.addEventListener('click', () => {
           const count = [...AP.allEntries(AP.state)].filter((x) => x.entry.pid === editing.id).length;
-          if (!confirm(`Delete ${editing.name}?${count ? ` This also removes ${count} planned item${count === 1 ? '' : 's'}.` : ''}`)) return;
-          removePurchase(editing.id);
           AP.closeSheet();
-          AP.commit();
-          AP.toast('Purchase deleted');
+          AP.withUndo(`Deleted ${editing.name}${count ? ` and ${count} planned item${count === 1 ? '' : 's'}` : ''}`, () => removePurchase(editing.id));
         });
         const again = el.querySelector('[data-again]');
         again && again.addEventListener('click', () => openPurchaseForm({ template: { ...editing, date: AP.todayISO() } }));
       },
     });
+  }
+
+  /** Things you've bought before (with last qty and price), then common foods. */
+  function quickPicks() {
+    const seen = new Set();
+    const out = [];
+    for (const p of [...AP.state.purchases].sort((a, b) => b.date.localeCompare(a.date))) {
+      const k = p.name.toLowerCase();
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push({ label: p.name, category: p.category, food: p, fromPurchase: true });
+      if (out.length >= 8) break;
+    }
+    const staples = ['Eggs', 'Beef mince', 'Scotch fillet (ribeye)', 'Rump steak', 'Lamb chops', 'Chicken thighs', 'Salmon',
+      'Oysters', 'Beef liver', 'Full-fat milk', 'Butter', 'Cheddar cheese', 'Pure cream', 'Raw honey', 'Banana', 'Orange'];
+    for (const name of staples) {
+      const lib = AP.findLibrary(name);
+      if (!lib || [...seen].some((s) => s.startsWith(name.toLowerCase()))) continue;
+      out.push({ label: lib.name, category: lib.category, food: lib, fromPurchase: false });
+    }
+    return out;
+  }
+
+  /** Earlier purchases of the same food, to compare what you paid. */
+  function priceHistory(p) {
+    const same = AP.state.purchases
+      .filter((x) => x.id !== p.id && x.name.trim().toLowerCase() === p.name.trim().toLowerCase() && AP.baseOf(x) === AP.baseOf(p))
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, 5);
+    if (!same.length) return '';
+    const now = AP.costPerBase(p);
+    return `<div class="price-history">
+      <span class="field-label field-label--first">Price history</span>
+      <ul>${same.map((x) => {
+        const diff = now && AP.costPerBase(x) ? ((now - AP.costPerBase(x)) / AP.costPerBase(x)) * 100 : 0;
+        return `<li><span>${AP.fmtDate(x.date, { day: 'numeric', month: 'short', year: '2-digit' })}</span>
+          <span>${AP.unitPriceLabel(x)}</span>
+          <span class="${diff > 0.5 ? 'text-bad' : diff < -0.5 ? 'text-good' : 'muted'}">${Math.abs(diff) < 0.5 ? 'same' : `now ${diff > 0 ? '+' : '−'}${AP.fmtNum(Math.abs(diff), 0)}%`}</span></li>`;
+      }).join('')}</ul></div>`;
   }
 
   function removePurchase(id) {

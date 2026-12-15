@@ -12,6 +12,7 @@
     root.innerHTML = `
       <div class="sheet-backdrop" data-close></div>
       <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+        <div class="sheet-grab" aria-hidden="true"></div>
         <header class="sheet-head">
           <h2>${esc(title)}</h2>
           <button class="icon-btn" data-close aria-label="Close">✕</button>
@@ -25,6 +26,7 @@
     root.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => closeSheet()));
     current = { root, el, lastFocus };
     requestAnimationFrame(() => root.classList.add('is-open'));
+    enableDragToClose(el);
     onMount && onMount(el);
     if (!matchMedia('(pointer: coarse)').matches) {
       const first = el.querySelector('input:not([type=hidden]), select, textarea');
@@ -44,14 +46,48 @@
   }
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) closeSheet(); });
 
+  /** Phone: drag the sheet's top bar down to close it. */
+  function enableDragToClose(sheet) {
+    const handle = sheet.querySelector('.sheet-head');
+    const grab = sheet.querySelector('.sheet-grab');
+    let startY = null, dy = 0;
+    const start = (e) => {
+      if (innerWidth >= 640 || e.target.closest('button')) return;
+      startY = e.touches[0].clientY;
+      dy = 0;
+      sheet.style.transition = 'none';
+    };
+    const move = (e) => {
+      if (startY === null) return;
+      dy = Math.max(0, e.touches[0].clientY - startY);
+      sheet.style.transform = `translateY(${dy}px)`;
+    };
+    const end = () => {
+      if (startY === null) return;
+      startY = null;
+      sheet.style.transition = '';
+      sheet.style.transform = '';
+      if (dy > 90) closeSheet();
+    };
+    for (const el of [handle, grab]) {
+      el.addEventListener('touchstart', start, { passive: true });
+      el.addEventListener('touchmove', move, { passive: true });
+      el.addEventListener('touchend', end);
+      el.addEventListener('touchcancel', end);
+    }
+  }
+
   /* ---------- Toast ---------- */
   let toastTimer;
-  function toast(msg) {
+  /** Short message at the bottom; opts.action adds a button such as Undo. */
+  function toast(msg, opts = {}) {
     const t = document.getElementById('toast');
-    t.textContent = msg;
+    t.innerHTML = `<span>${esc(msg)}</span>${opts.action ? `<button type="button">${esc(opts.action)}</button>` : ''}`;
+    const btn = t.querySelector('button');
+    if (btn) btn.addEventListener('click', () => { t.classList.remove('show'); opts.onAction(); });
     t.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+    toastTimer = setTimeout(() => t.classList.remove('show'), opts.action ? 6000 : 2800);
   }
 
   /* ---------- Bars ---------- */

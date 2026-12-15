@@ -1,5 +1,5 @@
-/* Offline support: serve the app from cache, refresh the cache in the background. */
-const CACHE = 'meal-planner-v1';
+/* Offline support: fresh files when online (so updates arrive straight away), cached copy when offline. */
+const CACHE = 'meal-planner-v2';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/styles.css',
   'js/util.js', 'js/data.js', 'js/store.js', 'js/calc.js', 'js/ui.js',
@@ -23,17 +23,16 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  const key = req.mode === 'navigate' ? 'index.html' : req;
   e.respondWith(
-    caches.open(CACHE).then(async (cache) => {
-      const key = req.mode === 'navigate' ? 'index.html' : req;
-      const cached = await cache.match(key, { ignoreSearch: true });
-      const network = fetch(req)
-        .then((res) => {
-          if (res.ok) cache.put(key, res.clone());
-          return res;
-        })
-        .catch(() => cached);
-      return cached || network;
-    })
+    fetch(req, { cache: 'no-cache' })
+      .then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(key, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(key, { ignoreSearch: true }))
   );
 });

@@ -149,6 +149,7 @@
       settings: { budget: 150, targets: { ...DEFAULT_TARGETS }, limits: { ...DEFAULT_LIMITS } },
       purchases: [eggs, oysters, liver, milk, honey, melon],
       plan,
+      meals: [{ id: uid(), name: 'Eggs & milk', items: [{ name: eggs.name, amt: 3 }, { name: milk.name, amt: 250 }] }],
     };
   }
 

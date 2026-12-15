@@ -131,7 +131,73 @@
     return state.purchases.filter((p) => p.date >= monday && p.date <= end);
   }
 
+  /**
+   * Best purchase of a food (by name) to plan on a date: bought on or before that day,
+   * preferring the one with the most left. Used by saved meals and copying days/weeks.
+   */
+  function resolveByName(state, name, date, used = usage(state)) {
+    const n = String(name).trim().toLowerCase();
+    let best = null, bestLeft = -Infinity;
+    for (const p of state.purchases) {
+      if (p.name.trim().toLowerCase() !== n || p.date > date) continue;
+      const left = baseQty(p) - (used.get(p.id) || 0);
+      if (left > bestLeft + 1e-9 || (Math.abs(left - bestLeft) < 1e-9 && p.date > best.date)) { best = p; bestLeft = left; }
+    }
+    return best;
+  }
+
+  /** Key nutrients under the daily target on a day. */
+  function lowNutrients(state, nut) {
+    return AP.NUTRIENTS.filter((n) => n.group === 'micro')
+      .filter((n) => (state.settings.targets[n.key] || 0) > 0 && nut[n.key] < state.settings.targets[n.key])
+      .map((n) => n.key);
+  }
+
+  /** How much each food gives of one nutrient across some dates, biggest first. */
+  function nutrientSources(state, dates, key) {
+    const pmap = purchaseMap(state);
+    const by = new Map();
+    for (const date of dates) {
+      const day = state.plan[date] || {};
+      for (const m of AP.MEALS) for (const e of day[m.key] || []) {
+        const p = pmap.get(e.pid);
+        if (!p) continue;
+        const cur = by.get(p.name) || { name: p.name, category: p.category, base: baseOf(p), amt: 0, value: 0 };
+        cur.amt += e.amt;
+        cur.value += itemNut(p, e.amt)[key];
+        by.set(p.name, cur);
+      }
+    }
+    return [...by.values()].filter((x) => x.value > 0).sort((a, b) => b.value - a.value);
+  }
+
+  /** Spending per week for the given number of weeks ending with `monday`. */
+  function spendHistory(state, monday, weeks = 8) {
+    return Array.from({ length: weeks }, (_, i) => {
+      const wk = AP.addDays(monday, -7 * (weeks - 1 - i));
+      return { monday: wk, spent: weekSpend(state, wk).reduce((s, p) => s + p.price, 0) };
+    });
+  }
+
+  /** Protein per dollar for each food, using its most recent purchase. */
+  function proteinValue(state) {
+    const latest = new Map();
+    for (const p of state.purchases) {
+      const k = p.name.trim().toLowerCase();
+      if (!latest.has(k) || latest.get(k).date < p.date) latest.set(k, p);
+    }
+    return [...latest.values()]
+      .map((p) => {
+        const cpb = costPerBase(p);
+        const proteinPerBase = (p.nutrition.protein || 0) / AP.BASIS[baseOf(p)];
+        return { p, gramsPerDollar: cpb > 0 ? proteinPerBase / cpb : 0 };
+      })
+      .filter((x) => x.gramsPerDollar > 0)
+      .sort((a, b) => b.gramsPerDollar - a.gramsPerDollar);
+  }
+
   Object.assign(AP, {
+    resolveByName, lowNutrients, nutrientSources, spendHistory, proteinValue,
     unitInfo, baseOf, baseQty, costPerBase, itemCost, emptyNut, itemNut, addNut, unitPriceLabel,
     fmtAmount, fmtPurchaseQty, purchaseMap, allEntries, usage, dayTotals, weekTotals, topSource,
     limitWarnings, shortfalls, isTooEarly, weekSpend,

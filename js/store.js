@@ -49,6 +49,15 @@
       },
       purchases,
       plan,
+      meals: (Array.isArray(d.meals) ? d.meals : [])
+        .filter((m) => m && Array.isArray(m.items) && m.items.length)
+        .map((m) => ({
+          id: String(m.id || AP.uid()),
+          name: String(m.name || 'Saved meal').slice(0, 60),
+          items: m.items
+            .filter((i) => i && i.name)
+            .map((i) => ({ name: String(i.name).slice(0, 80), amt: Math.max(0, AP.num(i.amt)) })),
+        })),
     };
   }
   function cleanNums(obj) {
@@ -106,6 +115,14 @@
     commit();
   }
 
+  /** Make a change that can be undone from the toast (used instead of "are you sure?" pop-ups). */
+  function withUndo(message, change) {
+    const before = JSON.stringify(state);
+    const result = change();
+    commit();
+    AP.toast(typeof message === 'function' ? message(result) : message, { action: 'Undo', onAction: () => { replaceState(JSON.parse(before)); AP.toast('Undone'); } });
+  }
+
   function exportJSON() {
     return JSON.stringify({ app: 'animal-planner', exported: new Date().toISOString(), ...state }, null, 2);
   }
@@ -118,5 +135,5 @@
     replaceState(data);
   }
 
-  Object.assign(AP, { state, ui, save, commit, onChange, replaceState, exportJSON, importJSON, normalizePurchase });
+  Object.assign(AP, { state, ui, save, commit, onChange, replaceState, withUndo, exportJSON, importJSON, normalizePurchase });
 })();
