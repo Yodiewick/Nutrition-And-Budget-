@@ -212,12 +212,12 @@
   /** The picture for a purchase or food. */
   function foodIcon(x) {
     if (!x) return '🍽️';
-    return x.icon || lookupFood(x.name)?.icon || AP.catIcon(x.category);
+    return x.icon || lookupFood(x.name)?.icon || AP.catIcon(x.category || x.cat);
   }
 
   /** Coloured picture tile used everywhere a food appears. */
   function iconTile(x, size = '') {
-    return `<span class="tile ${size ? 'tile--' + size : ''}" style="--tint:${AP.catTint(x.category)}" aria-hidden="true">${foodIcon(x)}</span>`;
+    return `<span class="tile ${size ? 'tile--' + size : ''}" style="--tint:${AP.catTint(x.category || x.cat)}" aria-hidden="true">${foodIcon(x)}</span>`;
   }
 
   Object.assign(AP, { LIBRARY, findLibrary, lookupFood, foodIcon, iconTile });

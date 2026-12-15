@@ -22,29 +22,28 @@
     };
   }
 
+  const baseOfUnit = (unit) => (AP.UNITS.find((u) => u.key === unit) || AP.UNITS[0]).base;
+
   /** Make any loaded or imported object safe to use. */
   function normalize(data) {
     const d = data && typeof data === 'object' ? data : {};
     const s = d.settings || {};
     const purchases = Array.isArray(d.purchases) ? d.purchases.map(normalizePurchase) : [];
-    const ids = new Set(purchases.map((p) => p.id));
+    const byId = new Map(purchases.map((p) => [p.id, p]));
     const plan = {};
     for (const [date, day] of Object.entries(d.plan || {})) {
       if (!AP.isValidISO(date) || !day) continue;
       const out = {};
       let any = false;
       for (const m of AP.MEALS) {
-        out[m.key] = (Array.isArray(day[m.key]) ? day[m.key] : [])
-          .filter((e) => e && ids.has(String(e.pid)))
-          .map((e) => ({ id: String(e.id || AP.uid()), pid: String(e.pid), amt: Math.max(0, AP.num(e.amt)) }));
+        out[m.key] = (Array.isArray(day[m.key]) ? day[m.key] : []).map((e) => normalizeEntry(e, byId)).filter(Boolean);
         any = any || out[m.key].length > 0;
       }
       if (any) plan[date] = out;
     }
     return {
-      version: 1,
+      version: 2,
       settings: {
-        budget: Math.max(0, AP.num(s.budget, 150)),
         targets: { ...AP.DEFAULT_TARGETS, ...cleanNums(s.targets) },
         limits: { ...AP.DEFAULT_LIMITS, ...cleanNums(s.limits) },
       },
@@ -58,10 +57,39 @@
           name: String(m.name || 'Saved meal').slice(0, 60),
           items: m.items
             .filter((i) => i && i.name)
-            .map((i) => ({ name: String(i.name).slice(0, 80), amt: Math.max(0, AP.num(i.amt)) })),
+            .map((i) => {
+              const item = { name: String(i.name).slice(0, 80), amt: Math.max(0, AP.num(i.amt)) };
+              if (!i.n) return item;
+              const e = normalizeEntry({ ...i, id: 'x' }, new Map());
+              return { ...item, cat: e.cat, icon: e.icon, base: e.base, n: e.n };
+            }),
         })),
     };
   }
+  /**
+   * A diary entry keeps its own name, picture, unit and nutrition so history never changes.
+   * Older saves only had a purchase id — those are filled in from the purchase.
+   */
+  function normalizeEntry(e, byId) {
+    if (!e) return null;
+    const p = e.pid ? byId.get(String(e.pid)) : null;
+    const src = e.name ? e : p ? { name: p.name, cat: p.category, icon: p.icon, base: baseOfUnit(p.unit), n: p.nutrition } : null;
+    if (!src) return null;
+    const n = {};
+    for (const k of AP.NUT_KEYS) n[k] = Math.max(0, AP.num(src.n && src.n[k]));
+    const base = ['pc', 'g', 'ml'].includes(src.base) ? src.base : 'g';
+    return {
+      id: String(e.id || AP.uid()),
+      name: String(src.name).slice(0, 80),
+      cat: AP.CATEGORIES.some((c) => c.key === src.cat) ? src.cat : 'Other',
+      icon: src.icon ? String(src.icon).slice(0, 8) : '',
+      base,
+      amt: Math.max(0, AP.num(e.amt)),
+      n,
+      ...(p && baseOfUnit(p.unit) === base ? { pid: p.id } : {}),
+    };
+  }
+
   /** "My foods": custom foods and your own corrections, keyed by lower-case name. */
   function normalizeFoods(foods) {
     const out = {};
@@ -100,9 +128,11 @@
       const raw = localStorage.getItem(KEY);
       if (raw) return normalize(JSON.parse(raw));
     } catch (err) {
+      // keep a copy of whatever was there so it can never be lost by saving over it
       console.warn('Could not read saved data', err);
+      try { localStorage.setItem(KEY + '.backup-' + Date.now(), localStorage.getItem(KEY)); } catch { /* ignore */ }
     }
-    return AP.seedData(AP.mondayOf(AP.todayISO()));
+    return AP.seedData(AP.todayISO());
   }
 
   const state = load();
@@ -112,11 +142,12 @@
     try { ui = JSON.parse(localStorage.getItem(UI_KEY)) || {}; } catch { /* ignore */ }
     const today = AP.todayISO();
     return {
-      view: ui.view || 'planner',
-      week: AP.mondayOf(today), // always open on the current week
-      day: today,
-      nutDay: 'week',
-      foodFilter: 'All',
+      view: ['diary', 'stats', 'foods', 'pantry'].includes(ui.view) ? ui.view : 'diary',
+      day: today, // always open on today
+      statsRange: ui.statsRange || 'week',
+      statsOffset: 0,
+      statsMetric: ui.statsMetric || 'protein',
+      pantryFilter: 'All',
     };
   }
   const ui = loadUI();
@@ -124,7 +155,7 @@
   function save() {
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
-      localStorage.setItem(UI_KEY, JSON.stringify({ view: ui.view }));
+      localStorage.setItem(UI_KEY, JSON.stringify({ view: ui.view, statsRange: ui.statsRange, statsMetric: ui.statsMetric }));
     } catch (err) {
       AP.toast && AP.toast('Could not save — storage may be full.');
     }

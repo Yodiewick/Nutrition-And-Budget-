@@ -113,56 +113,47 @@
       </div>`;
   }
 
-  /** Budget bar: orange from 85%, red over 100%. */
-  function budgetBar(spent, budget) {
-    const pct = budget > 0 ? (spent / budget) * 100 : spent > 0 ? 101 : 0;
-    const cls = pct > 100 ? 'bad' : pct >= 85 ? 'warn' : 'good';
-    return `<div class="bar bar--lg bar--${cls}" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100">
-      <span style="width:${Math.min(100, pct)}%"></span></div>`;
-  }
-  const budgetClass = (spent, budget) => {
-    const pct = budget > 0 ? (spent / budget) * 100 : spent > 0 ? 101 : 0;
-    return pct > 100 ? 'bad' : pct >= 85 ? 'warn' : 'good';
-  };
-
   /* ---------- Amount picker ---------- */
-  const STEP = { pc: 1, g: 50, ml: 50 };
-  const QUICK = { pc: [1, 2, 3, 6, 12], g: [100, 150, 200, 250, 500], ml: [100, 200, 250, 500, 1000] };
+  const STEP = { pc: 1, g: 25, ml: 50 };
+  const QUICK = { pc: [1, 2, 3, 4, 6], g: [50, 100, 150, 200, 250, 300], ml: [100, 200, 250, 300, 500] };
 
-  function amountPicker(p, value, left) {
-    const base = AP.baseOf(p);
+  /** spec: {base, n} — a food as it will be logged. */
+  function amountPicker(spec, value) {
+    const base = spec.base;
     const chips = QUICK[base]
       .map((q) => `<button type="button" class="chip" data-amt="${q}">${AP.fmtAmount(q, base)}</button>`)
       .join('');
-    const leftChip = left > 0 && !QUICK[base].includes(left)
-      ? `<button type="button" class="chip" data-amt="${+left.toFixed(2)}">All left (${AP.fmtAmount(left, base)})</button>` : '';
     return `
       <div class="amount">
         <div class="stepper">
           <button type="button" class="step-btn" data-step="-1" aria-label="Less">−</button>
           <label class="stepper-field">
-            <input type="number" inputmode="decimal" min="0" step="any" name="amt" value="${+value.toFixed(2)}" aria-label="Amount">
+            <input type="number" inputmode="decimal" min="0" step="any" name="amt" value="${+(+value).toFixed(2)}" aria-label="Amount">
             <span>${base === 'pc' ? 'pieces' : base}</span>
           </label>
           <button type="button" class="step-btn" data-step="1" aria-label="More">+</button>
         </div>
-        <div class="chips">${chips}${leftChip}</div>
+        <div class="chips">${chips}</div>
         <div class="amount-preview" aria-live="polite"></div>
       </div>`;
   }
 
-  function bindAmountPicker(root, p, { left = Infinity } = {}) {
-    const base = AP.baseOf(p);
+  /** opts.note(amt) may return extra HTML under the preview (e.g. pantry stock). */
+  function bindAmountPicker(root, spec, opts = {}) {
+    const base = spec.base;
     const input = root.querySelector('input[name=amt]');
     const preview = root.querySelector('.amount-preview');
     const update = () => {
       const amt = Math.max(0, AP.num(input.value));
-      const n = AP.itemNut(p, amt);
-      const overBy = amt - left;
+      const n = AP.scaleNut(spec.n, amt / AP.BASIS[base]);
       preview.innerHTML = `
-        <div class="preview-main"><strong>${AP.fmtMoney(AP.itemCost(p, amt))}</strong>
-          <span>${fmtNum(n.protein)} g protein · ${fmtNum(n.fat)} g fat · ${fmtNum(n.carbs)} g carbs</span></div>
-        ${overBy > 1e-9 ? `<div class="text-bad">That's ${AP.fmtAmount(overBy, base)} more than you have left — it will go on your shopping list.</div>` : ''}`;
+        <div class="preview-macros">
+          <div><b>${fmtNum(n.protein, 1)}</b><span>g protein</span></div>
+          <div><b>${fmtNum(n.fat, 1)}</b><span>g fat</span></div>
+          <div><b>${fmtNum(n.carbs, 1)}</b><span>g carbs</span></div>
+          <div class="muted"><b>${fmtNum(n.kcal, 0)}</b><span>kcal</span></div>
+        </div>
+        ${opts.note ? opts.note(amt) : ''}`;
     };
     root.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => {
       const v = AP.num(input.value) + Number(b.dataset.step) * STEP[base];
@@ -178,9 +169,21 @@
     return () => Math.max(0, AP.num(input.value));
   }
 
+  /** Circular progress ring (SVG). */
+  function ring(pct, { size = 120, stroke = 12, cls = '' } = {}) {
+    const r = (size - stroke) / 2;
+    const c = 2 * Math.PI * r;
+    const p = Math.max(0, Math.min(1, pct));
+    return `<svg class="ring ${cls}" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">
+      <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke-width="${stroke}" class="ring-track"/>
+      <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke-width="${stroke}" class="ring-fill"
+        stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - p)}" transform="rotate(-90 ${size / 2} ${size / 2})"/>
+    </svg>`;
+  }
+
   function emptyState(icon, title, text, action = '') {
     return `<div class="empty"><div class="empty-icon">${icon}</div><h3>${esc(title)}</h3><p>${text}</p>${action}</div>`;
   }
 
-  Object.assign(AP, { openSheet, closeSheet, toast, nutrientBar, budgetBar, budgetClass, amountPicker, bindAmountPicker, emptyState });
+  Object.assign(AP, { openSheet, closeSheet, toast, nutrientBar, amountPicker, bindAmountPicker, ring, emptyState });
 })();

@@ -1,7 +1,7 @@
 {
-  "name": "Meal Planner — food, budget & nutrition",
-  "short_name": "Meal Planner",
-  "description": "Plan animal-based meals, track food costs in AUD and track nutrition.",
+  "name": "Nutrition — food diary & stats",
+  "short_name": "Nutrition",
+  "description": "Track what you eat on an animal-based diet: daily nutrition, long-term stats, foods and pantry.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

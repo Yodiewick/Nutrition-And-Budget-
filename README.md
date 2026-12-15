@@ -1,39 +1,29 @@
-# Meal Planner — food budget & nutrition tracker
+# Nutrition — food diary & stats
 
-A fast, offline web app for planning an animal-based way of eating (meat, eggs, seafood, organ meats, dairy, fruit, honey) across the week. It tracks what each meal costs in AUD, how much of each purchase is left, and how much protein, fat, carbs and key nutrients you've planned.
+A fast, private nutrition tracker for an animal-based diet (meat, organs, seafood, eggs, dairy, fruit, honey).
+Works on iPhone and PC, offline, with no account and no server. Everything is saved on your device.
 
-No login, no server, no frameworks. Everything is saved on your device.
+**Open it:** https://yodiewick.github.io/Nutrition-And-Budget-/
 
-## Features
-- **Planner**: Monday to Sunday, with breakfast, lunch, dinner and snacks. Shows the cost and nutrition of each meal, each day and the whole week. You can copy or clear a day.
-- **Food library**: 160+ foods with pictures, grouped by category (beef cuts, lamb, pork, poultry, seafood, organ meats, eggs, dairy, fruit, sweeteners), searchable. Add your own custom items with any name and picture. Tap a food to see its nutrition and everything you've paid for it.
-- **Foods**: purchases with price, quantity, unit and the day you bought them. Cost per unit is worked out for you. Each purchase shows how much you've planned and how much is left, in red if you've planned more than you bought. Items can only be planned from the day they were bought. Nutrition values can be edited for each food, and about 40 animal-based foods come with estimates already filled in.
-- **Nutrition**: daily or whole-week bars for protein, fat, carbs (with sugar) and iron, zinc, copper, B12, vitamin A, choline, selenium and omega-3, each against a target you can edit. Gentle notices appear when zinc, vitamin A or copper go above a daily upper limit you can edit. Calories are shown only as a small number.
-- **Budget**: a weekly budget bar that turns orange near the limit and red when you go over. Also shows planned food cost, cost per 100 g of protein, and spending by category and by day.
-- **Shopping**: anything you've planned beyond what you've bought. Tap **Bought** to record the new purchase, and the extra planned items move onto it.
-- **Faster planning**: one-tap ＋ buttons with your usual amount, recently used foods first, saved meals (tap ••• on a meal), copy a meal, day or whole week, and swipe between days on your phone.
-- **Undo** instead of "are you sure?" pop-ups for removing, clearing, deleting and erasing.
-- **Insights**: tap a nutrient to see which foods it comes from, a "below target" line on each day, price history for each food, 8-week spending history and best protein for your money.
-- **Settings** (gear icon): budget, targets, limits, **export/import a backup file**, load examples, erase all.
+## What it does
+- **Diary**: log what you eat at breakfast, lunch, dinner and snacks. Each day shows a protein ring, fat, carbs, calories and 8 vitamins and minerals against your targets. Quick-add buttons show your usual foods. You can save meals and add them in one tap, copy a day, use "Same as yesterday", and undo anything. Swipe left or right on your phone to change day.
+- **Stats**: switch between week, month, year and all time. It shows:
+  - average protein and calories per day, with a comparison to the period before
+  - days logged, logging streak, and how often you hit your protein target
+  - a day-by-day or month-by-month chart for any nutrient, with your target line
+  - where your calories come from, and averages against every target
+  - your most-eaten foods, protein by food type, and records
+- **Foods**: 160+ foods with pictures, in categories. Tap one for full nutrition. You can add your own foods (any name) or correct the values.
+- **Pantry** (optional): record what you bought, the price on the day, and what's left. Logged foods are taken from it automatically, and a shopping list shows anything you've run short of.
+- **Settings**: set your daily targets and upper limits (zinc, vitamin A, copper), export or import a backup file, and erase your data.
 
-## Running it
-It's plain HTML, CSS and JavaScript, so any static host works. To get offline use and home-screen install, it must be served over HTTPS, for example with GitHub Pages (repo **Settings → Pages → Deploy from a branch**).
+## Add it to your home screen
+- **iPhone (Safari):** open the link, tap Share, then **Add to Home Screen**.
+- **PC (Chrome or Edge):** open the link, then click the install icon in the address bar (or menu → *Install*).
 
-To try it locally: `python3 -m http.server` in this folder, then open http://localhost:8000.
+Your data lives in this browser on this device. Use **Settings → Export data** to back it up or move it to another device.
 
-## Files
-```
-index.html            app shell
-css/styles.css        mobile-first dark theme
-js/util.js            dates, money, formatting
-js/data.js            nutrients, categories, food library, example data
-js/store.js           localStorage, export/import
-js/calc.js            costs, nutrition, leftovers, warnings, shopping list
-js/ui.js              sheets, toasts, bars, amount picker
-js/views/*.js         Planner, Foods, Nutrition, Budget, Shopping, Settings
-js/app.js             navigation and rendering
-sw.js                 offline cache
-manifest.webmanifest  install info
-```
+Nutrition values are typical estimates, not medical advice.
 
-Nutrition numbers are estimates, not medical advice.
+## Tech
+Plain HTML, CSS and JavaScript with no frameworks and no build step. A service worker makes it work offline. Data is stored in `localStorage`.

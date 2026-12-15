@@ -64,44 +64,58 @@
   const BASIS = { pc: 1, g: 100, ml: 100 };
   const basisLabel = (base) => (base === 'pc' ? 'per 1 piece' : `per 100 ${base}`);
 
-  /* Starter data so the app shows how it works on first open. */
-  function seedData(monday) {
+  /* Starter data so the app shows how it works on first open: a few days of meals and a small pantry. */
+  function seedData(today) {
     const { uid, addDays, findLibrary } = AP;
-    const mk = (libName, price, qty, unit, date, name) => {
-      const lib = findLibrary(libName);
-      return {
-        id: uid(), name: name || lib.name, category: lib.category, icon: lib.icon, price, qty, unit, date,
-        nutrition: { ...lib.nutrition },
-      };
+    const start = addDays(today, -3);
+    const buy = (name, price, qty, unit, date) => {
+      const f = findLibrary(name);
+      return { id: uid(), name: f.name, category: f.category, icon: f.icon, price, qty, unit, date, nutrition: { ...f.nutrition } };
     };
-    const eggs = mk('Eggs', 12, 12, 'pieces', monday);
-    const oysters = mk('Oysters', 24, 12, 'pieces', monday);
-    const liver = mk('Beef liver', 6, 500, 'g', monday);
-    const milk = mk('Full-fat milk', 3.6, 2, 'l', monday);
-    const honey = mk('Raw honey', 12, 500, 'g', monday);
-    const melon = mk('Watermelon', 5, 2, 'kg', monday);
-    const e = (p, amt) => ({ id: uid(), pid: p.id, amt });
-    const blank = () => ({ breakfast: [], lunch: [], dinner: [], snacks: [] });
+    const purchases = [
+      buy('Eggs', 13, 30, 'pieces', start),
+      buy('Oysters', 24, 12, 'pieces', start),
+      buy('Beef liver', 6, 500, 'g', start),
+      buy('Full-fat milk', 3.6, 2, 'l', start),
+      buy('Raw honey', 12, 500, 'g', start),
+      buy('Watermelon', 5, 2, 'kg', start),
+    ];
+    const byName = Object.fromEntries(purchases.map((p) => [p.name, p]));
+    const e = (name, amt) => {
+      const f = findLibrary(name);
+      const p = byName[name];
+      const base = AP.UNITS.find((u) => u.key === f.unit).base;
+      return { id: uid(), name: f.name, cat: f.category, icon: f.icon, base, amt, n: { ...f.nutrition }, ...(p ? { pid: p.id } : {}) };
+    };
+    const day = (b, l, d, s) => ({ breakfast: b, lunch: l, dinner: d, snacks: s });
     const plan = {};
-    const mon = blank();
-    mon.breakfast.push(e(eggs, 6), e(milk, 250));
-    mon.snacks.push(e(melon, 300), e(honey, 20));
-    plan[monday] = mon;
-    const tue = blank();
-    tue.breakfast.push(e(eggs, 3), e(milk, 250));
-    tue.dinner.push(e(oysters, 6));
-    plan[addDays(monday, 1)] = tue;
-    const thu = blank();
-    thu.breakfast.push(e(eggs, 3));
-    thu.dinner.push(e(liver, 50), e(milk, 250));
-    plan[addDays(monday, 3)] = thu;
+    const put = (offset, v) => { plan[addDays(today, offset)] = v; };
+    put(-3, day([e('Eggs', 4), e('Full-fat milk', 250)], [e('Beef mince', 250)], [e('Scotch fillet (ribeye)', 300), e('Butter', 15)], [e('Banana', 1), e('Raw honey', 20)]));
+    put(-2, day([e('Eggs', 3), e('Bacon', 60)], [e('Sardines (tinned)', 110)], [e('Lamb chops', 300)], [e('Greek yoghurt (full-fat)', 200), e('Raw honey', 20)]));
+    put(-1, day([e('Eggs', 4), e('Full-fat milk', 250)], [e('Chicken thighs', 250)], [e('Oysters', 6), e('Rump steak', 250)], [e('Watermelon', 300)]));
+    put(0, day([e('Eggs', 3), e('Full-fat milk', 250)], [], [e('Beef liver', 50), e('Beef mince', 250)], [e('Raw honey', 20)]));
+    // a few earlier weeks so Stats has some history to show (not drawn from the pantry)
+    const h = (name, amt) => { const x = e(name, amt); delete x.pid; return x; };
+    const older = [
+      () => day([h('Eggs', 4), h('Full-fat milk', 300)], [h('Beef mince', 250)], [h('Rump steak', 300), h('Butter', 10)], [h('Raw honey', 25), h('Banana', 1)]),
+      () => day([h('Eggs', 3), h('Bacon', 80)], [h('Chicken thighs', 300)], [h('Lamb chops', 300)], [h('Greek yoghurt (full-fat)', 200)]),
+      () => day([h('Eggs', 4)], [h('Sardines (tinned)', 110), h('Cheddar cheese', 40)], [h('Scotch fillet (ribeye)', 350)], [h('Full-fat milk', 400), h('Raw honey', 20)]),
+      () => day([h('Eggs', 3), h('Full-fat milk', 250)], [h('Beef mince', 300)], [h('Salmon', 250), h('Beef liver', 40)], [h('Watermelon', 400)]),
+      () => day([h('Eggs', 5)], [h('Pork belly', 200)], [h('Beef mince', 300), h('Butter', 15)], [h('Raw honey', 30), h('Full-fat milk', 300)]),
+      () => day([h('Eggs', 3), h('Bacon', 60)], [h('Chicken thighs', 250)], [h('Oysters', 6), h('Rump steak', 250)], [h('Mango', 1)]),
+      () => day([h('Eggs', 4), h('Full-fat milk', 250)], [], [h('Lamb chops', 350)], [h('Greek yoghurt (full-fat)', 150), h('Raw honey', 20)]),
+    ];
+    for (let i = 4; i <= 24; i++) if (i % 9 !== 5) put(-i, older[i % older.length]());
     return {
-      version: 1,
-      settings: { budget: 150, targets: { ...DEFAULT_TARGETS }, limits: { ...DEFAULT_LIMITS } },
-      purchases: [eggs, oysters, liver, milk, honey, melon],
+      version: 2,
+      settings: { targets: { ...DEFAULT_TARGETS }, limits: { ...DEFAULT_LIMITS } },
+      purchases,
       plan,
       foods: {},
-      meals: [{ id: uid(), name: 'Eggs & milk', items: [{ name: eggs.name, amt: 3 }, { name: milk.name, amt: 250 }] }],
+      meals: [
+        { id: uid(), name: 'Eggs & milk', items: [{ name: 'Eggs', amt: 3 }, { name: 'Full-fat milk', amt: 250 }] },
+        { id: uid(), name: 'Steak & butter', items: [{ name: 'Rump steak', amt: 300 }, { name: 'Butter', amt: 15 }] },
+      ],
     };
   }
 

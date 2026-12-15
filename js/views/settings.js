@@ -1,4 +1,4 @@
-/* Settings sheet: budget, daily targets, upper limits, backup/restore and reset. */
+/* Settings sheet: daily targets, upper limits, backup/restore and reset. */
 (() => {
   const AP = window.AP;
   const { esc } = AP;
@@ -13,18 +13,13 @@
       title: 'Settings',
       body: `
         <form class="form" data-settings novalidate>
-          <section class="set-section">
-            <h3>Weekly budget</h3>
-            <label class="field"><span>Budget per week (AUD)</span>
-              <div class="input-affix"><b>$</b><input type="number" inputmode="decimal" min="0" step="1" name="budget" value="${settings.budget}"></div></label>
-          </section>
           <section class="set-section" id="set-targets">
             <h3>Daily targets</h3>
             <div class="nut-grid">${TARGET_KEYS.map((k) => numField('t_' + k, AP.NUT_BY_KEY[k].label, AP.NUT_BY_KEY[k].unit, settings.targets[k] || 0)).join('')}</div>
           </section>
           <section class="set-section">
             <h3>Daily upper limits</h3>
-            <p class="muted small">You get a gentle notice when a planned day goes above these. Set to 0 to turn one off. Typical adult values are pre-filled; these are estimates, not medical advice.</p>
+            <p class="muted small">You get a gentle notice when a day goes above these. Set to 0 to turn one off. Typical adult values are pre-filled; these are estimates, not medical advice.</p>
             <div class="nut-grid">${Object.keys(AP.DEFAULT_LIMITS).map((k) => numField('l_' + k, AP.NUT_BY_KEY[k].label, AP.NUT_BY_KEY[k].unit, settings.limits[k] || 0)).join('')}</div>
             <button type="button" class="btn btn--ghost btn--sm" data-defaults>Restore default targets &amp; limits</button>
           </section>
@@ -36,7 +31,7 @@
             <li class="saved-row"><span class="item-main"><span class="item-name">⭐ ${esc(m.name)}</span>
               <span class="item-sub">${m.items.map((i) => esc(i.name)).join(', ')}</span></span>
               <button class="btn btn--danger-ghost btn--sm" data-del-meal="${m.id}">Delete</button></li>`).join('')}</ul>`
-            : '<p class="muted small">None yet. In the Planner, tap ••• next to a meal to save it.</p>'}
+            : '<p class="muted small">None yet. In the Diary, tap ••• next to a meal to save it.</p>'}
         </section>
         <section class="set-section">
           <h3>Backup &amp; move between devices</h3>
@@ -49,7 +44,7 @@
         <section class="set-section">
           <h3>Start over</h3>
           <div class="btn-row btn-row--wrap">
-            <button class="btn btn--ghost" data-examples>Load example foods</button>
+            <button class="btn btn--ghost" data-examples>Load example data</button>
             <button class="btn btn--danger-ghost" data-erase>Erase all data</button>
           </div>
         </section>`,
@@ -59,7 +54,6 @@
         form.addEventListener('submit', (e) => {
           e.preventDefault();
           const f = form.elements;
-          settings.budget = Math.max(0, AP.num(f.budget.value));
           for (const k of TARGET_KEYS) settings.targets[k] = Math.max(0, AP.num(f['t_' + k].value));
           for (const k of Object.keys(AP.DEFAULT_LIMITS)) settings.limits[k] = Math.max(0, AP.num(f['l_' + k].value));
           AP.closeSheet();
@@ -93,7 +87,7 @@
         });
         el.querySelector('[data-examples]').addEventListener('click', () => {
           AP.closeSheet();
-          AP.withUndo('Examples loaded', () => AP.replaceState(AP.seedData(AP.mondayOf(AP.todayISO()))));
+          AP.withUndo('Examples loaded', () => AP.replaceState(AP.seedData(AP.todayISO())));
         });
         el.querySelector('[data-erase]').addEventListener('click', () => {
           AP.closeSheet();
