@@ -13,6 +13,7 @@
       id: String(p.id || AP.uid()),
       name: String(p.name || 'Unnamed').slice(0, 80),
       category: AP.CATEGORIES.some((c) => c.key === p.category) ? p.category : 'Other',
+      icon: p.icon ? String(p.icon).slice(0, 8) : '',
       price: Math.max(0, AP.num(p.price)),
       qty: Math.max(0, AP.num(p.qty)),
       unit,
@@ -49,6 +50,7 @@
       },
       purchases,
       plan,
+      foods: normalizeFoods(d.foods),
       meals: (Array.isArray(d.meals) ? d.meals : [])
         .filter((m) => m && Array.isArray(m.items) && m.items.length)
         .map((m) => ({
@@ -60,6 +62,33 @@
         })),
     };
   }
+  /** "My foods": custom foods and your own corrections, keyed by lower-case name. */
+  function normalizeFoods(foods) {
+    const out = {};
+    for (const f of Object.values(foods || {})) {
+      if (!f || !f.name) continue;
+      const p = normalizePurchase({ ...f, price: 0, qty: 0, date: '2000-01-01' });
+      out[p.name.trim().toLowerCase()] = {
+        name: p.name.trim(), category: p.category, unit: p.unit, icon: p.icon, nutrition: p.nutrition,
+        pack: Math.max(0, AP.num(f.pack)), custom: Boolean(f.custom),
+      };
+    }
+    return out;
+  }
+
+  /** Remember a purchase's food details so they're pre-filled next time. */
+  function rememberFood(p) {
+    const k = p.name.trim().toLowerCase();
+    const lib = AP.findLibrary(k) || AP.findLibrary(k.replace(/\s*\(.*?\)\s*/g, '').trim());
+    const sameAsLibrary = lib && lib.category === p.category && (!p.icon || p.icon === lib.icon) &&
+      AP.NUT_KEYS.every((n) => Math.abs((lib.nutrition[n] || 0) - (p.nutrition[n] || 0)) < 1e-6);
+    if (sameAsLibrary) { delete state.foods[k]; return; }
+    state.foods[k] = {
+      name: p.name.trim(), category: p.category, unit: p.unit, icon: p.icon || (lib && lib.icon) || '',
+      nutrition: { ...p.nutrition }, pack: p.qty, custom: !lib,
+    };
+  }
+
   function cleanNums(obj) {
     const out = {};
     for (const [k, v] of Object.entries(obj || {})) if (Number.isFinite(parseFloat(v))) out[k] = Math.max(0, parseFloat(v));
@@ -135,5 +164,5 @@
     replaceState(data);
   }
 
-  Object.assign(AP, { state, ui, save, commit, onChange, replaceState, withUndo, exportJSON, importJSON, normalizePurchase });
+  Object.assign(AP, { rememberFood, state, ui, save, commit, onChange, replaceState, withUndo, exportJSON, importJSON, normalizePurchase });
 })();

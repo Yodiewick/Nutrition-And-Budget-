@@ -89,7 +89,7 @@
           <header class="card-head"><h3>Best protein for your money</h3></header>
           ${value.length ? value.map((x) => `
             <div class="hrow hrow--wide">
-              <span class="hrow-label">${AP.catIcon(x.p.category)} ${esc(x.p.name)}</span>
+              <span class="hrow-label">${AP.foodIcon(x.p)} ${esc(x.p.name)}</span>
               <div class="bar bar--thin"><span style="width:${(x.gramsPerDollar / valueMax) * 100}%"></span></div>
               <span class="hrow-val">${fmtNum(x.gramsPerDollar, 1)} g/$</span>
             </div>`).join('') + '<p class="muted small">Grams of protein per dollar, from the last price you paid.</p>' : '<p class="muted">Add purchases to compare them.</p>'}
@@ -100,7 +100,7 @@
         <header class="card-head"><h3>Bought this week</h3><button class="btn btn--ghost btn--sm" data-action="new-purchase">＋ Add</button></header>
         ${bought.length ? `<ul class="rows">${bought.map((p) => `
           <li><button class="row" data-action="edit-purchase" data-id="${p.id}">
-            <span class="item-icon" aria-hidden="true">${AP.catIcon(p.category)}</span>
+            ${AP.iconTile(p)}
             <span class="item-main"><span class="item-name">${esc(p.name)}</span><span class="item-sub">${AP.weekdayShort(p.date)} ${AP.dayMonth(p.date)} · ${AP.fmtPurchaseQty(p)}</span></span>
             <span class="item-cost">${fmtMoney(p.price)}</span>
           </button></li>`).join('')}</ul>` : '<p class="muted">Nothing bought this week yet.</p>'}

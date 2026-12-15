@@ -39,6 +39,7 @@
     const sameView = viewEl.dataset.view === ui.view;
     viewEl.dataset.view = ui.view;
     viewEl.innerHTML = view.render();
+    view.mount && view.mount(viewEl);
     window.scrollTo(0, sameView ? scroll : 0);
     // keep the selected day chip visible on phones
     const active = viewEl.querySelector('.day-strip .is-active');

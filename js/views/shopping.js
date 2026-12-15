@@ -26,7 +26,7 @@
       </section>
       <ul class="shop-list">${items.map((x) => {
         return `<li class="card shop-item">
-          <span class="item-icon" aria-hidden="true">${AP.catIcon(x.p.category)}</span>
+          ${AP.iconTile(x.p)}
           <span class="item-main">
             <span class="item-name">${esc(x.p.name)}</span>
             <span class="item-sub">Need <b>${AP.fmtAmount(x.need, x.base)}</b> more · ≈ ${fmtMoney(x.estCost)}</span>

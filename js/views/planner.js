@@ -65,7 +65,7 @@
         const over = (used.get(p.id) || 0) > AP.baseQty(p) + 1e-9;
         const flag = early ? 'Planned before bought' : over ? 'More than you bought' : '';
         return `<li><button class="item ${flag ? 'is-bad' : ''}" data-action="edit-entry" data-date="${d.date}" data-meal="${m.key}" data-id="${e.id}">
-          <span class="item-icon" aria-hidden="true">${AP.catIcon(p.category)}</span>
+          ${AP.iconTile(p)}
           <span class="item-main"><span class="item-name">${esc(p.name)}</span>
             <span class="item-sub">${AP.fmtAmount(e.amt, AP.baseOf(p))}${flag ? ` · <b>${flag}</b>` : ''}</span></span>
           <span class="item-cost">${fmtMoney(AP.itemCost(p, e.amt))}</span>
@@ -104,6 +104,13 @@
           <span><b>${fmtNum(d.nut.carbs, 0)}</b> g carbs</span>
           <span class="kcal">${fmtNum(d.nut.kcal, 0)} kcal</span>
         </div>
+        ${d.count ? (() => {
+          const t = AP.state.settings.targets.protein || 0;
+          const pct = t ? (d.nut.protein / t) * 100 : 0;
+          return `<div class="day-protein" title="Protein vs your ${fmtNum(t)} g target">
+            <div class="bar bar--thin ${pct >= 100 ? 'bar--good' : ''}"><span style="width:${Math.min(100, pct)}%"></span></div>
+            <span>${fmtNum(pct, 0)}% of protein target</span></div>`;
+        })() : ''}
         ${lowHtml}
         ${warns.map((w) => `<div class="notice notice--warn small">⚠️ ${esc(AP.NUT_BY_KEY[w.key].label)} ${fmtNum(w.value)} ${AP.NUT_BY_KEY[w.key].unit} is above your ${fmtNum(w.limit)} ${AP.NUT_BY_KEY[w.key].unit} limit</div>`).join('')}
         ${meals}
@@ -217,7 +224,7 @@
       const quick = defaultAmount(p, left);
       return `<li class="pick-row" data-search="${esc(p.name.toLowerCase())} ${esc(p.category.toLowerCase())}">
         <button class="pick" data-pid="${p.id}">
-          <span class="item-icon" aria-hidden="true">${AP.catIcon(p.category)}</span>
+          ${AP.iconTile(p)}
           <span class="item-main"><span class="item-name">${esc(p.name)}</span>
             <span class="item-sub ${left < -1e-9 ? 'text-bad' : ''}">${left < -1e-9 ? 'Over by ' + AP.fmtAmount(-left, base) : AP.fmtAmount(Math.max(0, left), base) + ' left'} · ${AP.unitPriceLabel(p)}</span></span>
         </button>
@@ -290,7 +297,7 @@
     const body = el.querySelector('.sheet-body');
     body.innerHTML = `
       <div class="picked">
-        <span class="item-icon" aria-hidden="true">${AP.catIcon(p.category)}</span>
+        ${AP.iconTile(p)}
         <div><div class="item-name">${esc(p.name)}</div>
         <div class="item-sub">${AP.fmtAmount(Math.max(0, left), base)} left · ${AP.unitPriceLabel(p)}</div></div>
       </div>

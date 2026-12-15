@@ -6,6 +6,7 @@ No login, no server, no frameworks. Everything is saved on your device.
 
 ## Features
 - **Planner**: Monday to Sunday, with breakfast, lunch, dinner and snacks. Shows the cost and nutrition of each meal, each day and the whole week. You can copy or clear a day.
+- **Food library**: 160+ foods with pictures, grouped by category (beef cuts, lamb, pork, poultry, seafood, organ meats, eggs, dairy, fruit, sweeteners), searchable. Add your own custom items with any name and picture. Tap a food to see its nutrition and everything you've paid for it.
 - **Foods**: purchases with price, quantity, unit and the day you bought them. Cost per unit is worked out for you. Each purchase shows how much you've planned and how much is left, in red if you've planned more than you bought. Items can only be planned from the day they were bought. Nutrition values can be edited for each food, and about 40 animal-based foods come with estimates already filled in.
 - **Nutrition**: daily or whole-week bars for protein, fat, carbs (with sugar) and iron, zinc, copper, B12, vitamin A, choline, selenium and omega-3, each against a target you can edit. Gentle notices appear when zinc, vitamin A or copper go above a daily upper limit you can edit. Calories are shown only as a small number.
 - **Budget**: a weekly budget bar that turns orange near the limit and red when you go over. Also shows planned food cost, cost per 100 g of protein, and spending by category and by day.

@@ -78,7 +78,7 @@
         <p class="muted">${fmtNum(total)} ${n.unit} planned${state.settings.targets[key] ? ` · daily target ${fmtNum(state.settings.targets[key])} ${n.unit}` : ''}</p>
         <ul class="rows">${list.map((x) => `
           <li class="source-row">
-            <span class="item-icon" aria-hidden="true">${AP.catIcon(x.category)}</span>
+            ${AP.iconTile(x)}
             <span class="item-main"><span class="item-name">${esc(x.name)}</span>
               <span class="item-sub">${AP.fmtAmount(x.amt, x.base)} planned</span>
               <span class="bar bar--thin"><span style="width:${(x.value / list[0].value) * 100}%"></span></span></span>
